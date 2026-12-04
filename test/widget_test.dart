@@ -4,98 +4,92 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_reservation_app/main.dart';
 
 void main() {
-  testWidgets('StayEase Hotel app loads successfully',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const HotelReservationApp());
+testWidgets('StayEase Hotel app loads successfully',
+    (WidgetTester tester) async {
+  await tester.pumpWidget(const HotelReservationApp());
 
-    expect(find.text('StayEase'), findsOneWidget);
-    expect(find.text('Find Your Perfect Stay'), findsOneWidget);
-    expect(find.text('Available Rooms'), findsOneWidget);
-  });
+  expect(find.text('StayEase'), findsOneWidget);
+  expect(find.text('Find Your Perfect Stay'), findsOneWidget);
+  expect(find.text('Book a Room'), findsOneWidget);
+});
 
-  testWidgets('Room list displays all available rooms',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const HotelReservationApp());
+testWidgets('Booking form displays guest input fields',
+    (WidgetTester tester) async {
+  await tester.pumpWidget(const HotelReservationApp());
 
-    expect(find.text('Standard Room'), findsOneWidget);
-    expect(find.text('Deluxe Room'), findsOneWidget);
-    expect(find.text('Suite Room'), findsOneWidget);
-  });
+  expect(find.byType(TextFormField), findsNWidgets(2));
+  expect(find.text('Guest name'), findsOneWidget);
+  expect(find.text('Phone number'), findsOneWidget);
+});
 
-  testWidgets('Standard room reservation page opens',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 1600);
-    tester.view.devicePixelRatio = 1;
+testWidgets('Booking form displays all required fields',
+    (WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.devicePixelRatio = 1;
 
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const HotelReservationApp());
+  await tester.pumpWidget(const HotelReservationApp());
 
-    await tester.tap(find.text('Standard Room'));
-    await tester.pumpAndSettle();
+  expect(find.byType(TextFormField), findsNWidgets(2));
+  expect(find.text('Check-in date'), findsOneWidget);
+  expect(find.text('Choose check-in date'), findsOneWidget);
+  expect(find.text('I accept the hotel policy'), findsOneWidget);
+  expect(find.text('Reserve'), findsOneWidget);
+});
 
-    expect(find.text('Room Reservation'), findsOneWidget);
-    expect(find.text('Select Your Stay Dates'), findsOneWidget);
-    expect(find.text('Number of Guests'), findsOneWidget);
-  });
+  testWidgets('Empty booking form displays four validation errors',
+    (WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.devicePixelRatio = 1;
 
-  testWidgets('Empty reservation form displays four validation errors',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 1600);
-    tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(const HotelReservationApp());
 
-    await tester.pumpWidget(const HotelReservationApp());
+  await tester.tap(find.text('Reserve'));
+  await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Standard Room'));
-    await tester.pumpAndSettle();
+  expect(find.text('Please enter your name'), findsOneWidget);
+  expect(find.text('Please enter your phone number'), findsOneWidget);
+  expect(find.text('Choose a check-in date'), findsOneWidget);
+  expect(find.text('Please accept the hotel policy'), findsOneWidget);
+});
 
-    await tester.tap(find.text('Continue Reservation'));
-    await tester.pumpAndSettle();
 
-    expect(find.text('Please select a check-in date.'), findsOneWidget);
-    expect(find.text('Please select a check-out date.'), findsOneWidget);
-    expect(
-      find.text(
-        'Please choose a valid stay period. Check-out must be after check-in.',
+testWidgets('Confirmation page displays booking details',
+    (WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.devicePixelRatio = 1;
+
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ConfirmationPage(
+        roomName: 'Standard Room',
+        price: 'RM180 / night',
+        guestName: 'Ali Hassan',
+        phone: '0123456789',
+        checkIn: DateTime(2026, 12, 10),
+        checkOut: DateTime(2026, 12, 12),
+        guests: 2,
       ),
-      findsOneWidget,
-    );
-    expect(find.text('Please select at least one guest.'), findsOneWidget);
-  });
+    ),
+  );
 
-
-  testWidgets('Confirmation page displays booking details and formatted dates',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 1600);
-    tester.view.devicePixelRatio = 1;
-
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ConfirmationPage(
-          roomName: 'Standard Room',
-          price: 'RM180 / night',
-          checkIn: DateTime(2026, 12, 10),
-          checkOut: DateTime(2026, 12, 12),
-          guests: 2,
-        ),
-      ),
-    );
-
-    expect(find.text('Booking Confirmation'), findsOneWidget);
-    expect(find.text('Reservation Details'), findsOneWidget);
-
-    expect(find.text('Standard Room'), findsOneWidget);
-    expect(find.text('RM180 / night'), findsOneWidget);
-    expect(find.text('10/12/2026'), findsOneWidget);
-    expect(find.text('12/12/2026'), findsOneWidget);
-    expect(find.text('2 person(s)'), findsOneWidget);
-  });
+  expect(find.text('Booking Confirmation'), findsOneWidget);
+  expect(find.text('Reservation Details'), findsOneWidget);
+  expect(find.text('Standard Room'), findsOneWidget);
+  expect(find.text('RM180 / night'), findsOneWidget);
+  expect(find.text('Ali Hassan'), findsOneWidget);
+  expect(find.text('0123456789'), findsOneWidget);
+  expect(find.text('10/12/2026'), findsOneWidget);
+  expect(find.text('12/12/2026'), findsOneWidget);
+  expect(find.text('2 person(s)'), findsOneWidget);
+});
 
 }
