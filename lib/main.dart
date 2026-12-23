@@ -1,11 +1,29 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'map_page.dart';
 
 const Color primaryColor = Color(0xFF174C45);
 const Color backgroundColor = Color(0xFFF7F6F2);
 
-void main() {
-  runApp(const HotelReservationApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+await Firebase.initializeApp(
+  options: DefaultFirebaseOptions.currentPlatform,
+);
+
+await FirebaseAppCheck.instance.activate(
+  providerWeb: WebDebugProvider(),
+);
+
+runApp(const HotelReservationApp());
+
 }
 
 class HotelReservationApp extends StatelessWidget {
@@ -21,12 +39,134 @@ class HotelReservationApp extends StatelessWidget {
         useMaterial3: true,
         fontFamily: 'Roboto',
       ),
-      home: const BookingFormPage(),
+      home: const AuthPage(),
     );
   }
 }
 
 // REQ-12: BOOKING FORM
+
+class AuthPage extends StatefulWidget {
+  const AuthPage({super.key});
+
+  @override
+  State<AuthPage> createState() => _AuthPageState();
+}
+
+class _AuthPageState extends State<AuthPage> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  bool isLogin = true;
+  bool isLoading = false;
+
+  Future<void> authenticate() async {
+    setState(() => isLoading = true);
+
+    try {
+      if (isLogin) {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: emailController.text.trim(),
+          password: passwordController.text.trim(),
+        );
+      } else {
+        await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: emailController.text.trim(),
+          password: passwordController.text.trim(),
+        );
+      }
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const BookingFormPage(),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Authentication failed')),
+      );
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('StayEase Hotel')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.hotel, size: 70),
+              const SizedBox(height: 20),
+              Text(
+                isLogin ? 'Welcome Back!' : 'Create Account',
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 25),
+              TextField(
+                controller: emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : authenticate,
+                  child: Text(
+                    isLoading
+                        ? 'Please wait...'
+                        : isLogin ? 'Login' : 'Sign Up',
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  setState(() => isLogin = !isLogin);
+                },
+                child: Text(
+                  isLogin
+                      ? "Don't have an account? Sign Up"
+                      : 'Already have an account? Login',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class BookingFormPage extends StatefulWidget {
   const BookingFormPage({super.key});
 
@@ -152,11 +292,59 @@ class _BookingFormPageState extends State<BookingFormPage> {
                   ),
                 ],
               ),
+            
             ),
 
+            const SizedBox(height: 20),
+
+            // StayEase AI Assistant
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: primaryColor,
+                  padding: const EdgeInsets.all(16),
+                  side: const BorderSide(color: primaryColor),
+                ),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Ask StayEase AI'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const StayEaseAIPage(),
+                    ),
+                  );
+                },
+              ),
+            ),
+const SizedBox(height: 12),
+
+SizedBox(
+  width: double.infinity,
+  child: ElevatedButton.icon(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: primaryColor,
+      foregroundColor: Colors.white,
+      padding: const EdgeInsets.all(16),
+    ),
+    icon: const Icon(Icons.map),
+    label: const Text('View GPS & Map'),
+    onPressed: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const StayEaseMapPage(),
+        ),
+      );
+    },
+  ),
+),
             const SizedBox(height: 28),
             const Text(
               'Book a Room',
+
               style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.bold,
@@ -750,4 +938,144 @@ class ConfirmationPage extends StatelessWidget {
 // DATE FORMAT
 String formatDate(DateTime date) {
   return '${date.day}/${date.month}/${date.year}';
+}
+
+class StayEaseAIPage extends StatefulWidget {
+  const StayEaseAIPage({super.key});
+
+  @override
+  State<StayEaseAIPage> createState() => _StayEaseAIPageState();
+}
+
+class _StayEaseAIPageState extends State<StayEaseAIPage> {
+  final questionController = TextEditingController();
+
+  String answer = '';
+  bool isLoading = false;
+
+  Future<void> askGemini() async {
+    final question = questionController.text.trim();
+
+    if (question.isEmpty) return;
+
+    setState(() {
+      isLoading = true;
+      answer = '';
+    });
+
+    try {
+      final model = FirebaseAI.googleAI().generativeModel(
+        model: 'gemini-3.5-flash-lite',
+      );
+
+      final response = await model.generateContent([
+        Content.text(
+          'You are StayEase Hotel AI Assistant. '
+          'Answer the following hotel-related question clearly and politely: '
+          '$question',
+        ),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        answer = response.text ?? 'No response received.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        answer = 'Sorry, something went wrong. Please try again.\n$e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    questionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('StayEase AI Assistant'),
+        backgroundColor: primaryColor,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'How can I help you?',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: questionController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Ask something about hotels...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: isLoading ? null : askGemini,
+                icon: const Icon(Icons.auto_awesome),
+                label: Text(isLoading ? 'Asking...' : 'Ask Gemini'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.all(16),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            if (isLoading)
+              const Center(child: CircularProgressIndicator()),
+            if (answer.isNotEmpty)
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: MarkdownBody(
+  data: answer,
+  styleSheet: MarkdownStyleSheet(
+    p: const TextStyle(fontSize: 16, height: 1.5),
+    h1: const TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.bold,
+    ),
+    h2: const TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+    ),
+    strong: const TextStyle(
+      fontWeight: FontWeight.bold,
+    ),
+  ),
+),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
